@@ -29,6 +29,17 @@ class MatcherTest < ActiveSupport::TestCase
     assert_closure_tree Metal, ordered: :sort_order
   end
 
+  test 'ordered matcher checks the given order column' do
+    assert be_a_closure_tree.ordered.matches?(Metal)
+    assert be_a_closure_tree.ordered(:sort_order).matches?(Metal)
+    assert be_a_closure_tree.ordered('sort_order').matches?(Metal)
+    assert be_a_closure_tree.ordered(:column_whereby_ordering_is_inferred).matches?(Label)
+
+    matcher = be_a_closure_tree.ordered(:value)
+    refute matcher.matches?(Metal)
+    assert_equal 'expected Metal to be ordered by value, but it is ordered by sort_order', matcher.failure_message
+  end
+
   test 'advisory_lock option' do
     # SQLite doesn't support advisory locks, so skip these tests when using SQLite
     if ActiveRecord::Base.connection.adapter_name.downcase.include?('sqlite')

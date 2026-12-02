@@ -35,6 +35,11 @@ module ClosureTree
                 @message = "expected #{@subject.name} to have #{@subject._ct.options[:order]} as column"
                 return false
               end
+              if @order_column && @subject._ct.order_column != @order_column.to_s
+                @message = "expected #{@subject.name} to be ordered by #{@order_column}, " \
+                           "but it is ordered by #{@subject._ct.order_column}"
+                return false
+              end
             end
 
             if @with_advisory_lock && !@subject._ct.options[:with_advisory_lock]
@@ -54,7 +59,7 @@ module ClosureTree
 
         def ordered(column = nil)
           @ordered = 'n ordered'
-          @order_colum = column
+          @order_column = column
           self
         end
 
