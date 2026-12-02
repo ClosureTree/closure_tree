@@ -10,7 +10,6 @@ describe 'preloading tree associations' do
     [root, mid, leaf]
   end
 
-  # Models with and without an order option, on PostgreSQL, MySQL and SQLite.
   [Tag, AdoptableTag, SecondaryTag, SecondaryAdoptableTag, MemoryTag, MemoryAdoptableTag].each do |klass|
     describe klass.name do
       %i[preload includes].each do |loader|
