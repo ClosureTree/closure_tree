@@ -34,7 +34,7 @@ module ClosureTree
                class_name: _ct.hierarchy_class_name,
                foreign_key: 'descendant_id'
 
-      has_many :self_and_ancestors, *_ct.has_many_order_without_option(order_by_generations),
+      has_many :self_and_ancestors,
                through: :ancestor_hierarchies,
                source: :ancestor
 
@@ -42,7 +42,8 @@ module ClosureTree
                class_name: _ct.hierarchy_class_name,
                foreign_key: 'ancestor_id'
 
-      has_many :self_and_descendants, *_ct.has_many_order_with_option(order_by_generations),
+      descendants_order = _ct.order_option? ? _ct.has_many_order_with_option(order_by_generations) : []
+      has_many :self_and_descendants, *descendants_order,
                through: :descendant_hierarchies,
                source: :descendant
     end
