@@ -237,6 +237,23 @@ ActiveRecord::Schema.define(version: 1) do
                                                                                     name: 'adoptable_tag_anc_desc_idx'
   add_index 'adoptable_tag_hierarchies', [:descendant_id], name: 'adoptable_tag_desc_idx'
 
+  create_table 'counted_tags' do |t|
+    t.string 'name'
+    t.references 'parent'
+    t.integer 'counted_tags_count', default: 0, null: false
+    t.timestamps null: false
+  end
+
+  create_table 'counted_tag_hierarchies', id: false do |t|
+    t.references 'ancestor', null: false
+    t.references 'descendant', null: false
+    t.integer 'generations', null: false
+  end
+
+  add_index 'counted_tag_hierarchies', %i[ancestor_id descendant_id generations], unique: true,
+                                                                                  name: 'counted_tag_anc_desc_idx'
+  add_index 'counted_tag_hierarchies', [:descendant_id], name: 'counted_tag_desc_idx'
+
   create_table 'secondary_adoptable_tags' do |t|
     t.string 'name'
     t.references 'parent'

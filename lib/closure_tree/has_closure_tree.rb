@@ -14,6 +14,7 @@ module ClosureTree
         :numeric_order,
         :touch,
         :with_advisory_lock,
+        :counter_cache,
         :advisory_lock_name,
         :advisory_lock_timeout_seconds,
         :scope

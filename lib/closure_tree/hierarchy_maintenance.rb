@@ -81,6 +81,12 @@ module ClosureTree
       # Update all children's parent_id in a single query
       self.class.where(id: children_ids).update_all(_ct.parent_column_name => grandparent_id)
 
+      # update_all skips the counter cache, so move the count to the grandparent here:
+      counter_column = self.class.reflect_on_association(:parent).counter_cache_column
+      if counter_column && grandparent_id
+        self.class.update_counters(grandparent_id, counter_column => children_ids.size)
+      end
+
       # Rebuild hierarchy for each child
       self.class.where(id: children_ids).find_each(&:rebuild!)
     end
