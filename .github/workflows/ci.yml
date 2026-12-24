@@ -11,6 +11,10 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        rails: ['8.1', 'edge']
     env:
       RAILS_VERSION: ${{ matrix.rails }}
       RAILS_ENV: test
@@ -47,26 +51,14 @@ jobs:
           --health-timeout=5s
           --health-retries=3
 
-    strategy:
-      fail-fast: false
-      matrix:
-        ruby:
-          - '3.4'
-          - '4.0'
-        rails:
-          - '7.2'
-          - '8.0'
-          - '8.1.1'
-          - 'edge'
-
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Setup Ruby
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: ${{ matrix.ruby }}
+          ruby-version: '4.0'
           bundler-cache: true
           rubygems: latest
 

@@ -2,6 +2,7 @@
 
 require 'securerandom'
 ENV['RAILS_ENV'] = 'test'
+ENV['PGGSSENCMODE'] ||= 'disable' if RUBY_PLATFORM.include?('darwin')
 ENV['WITH_ADVISORY_LOCK_PREFIX'] ||= SecureRandom.hex
 
 require 'dotenv'
@@ -12,19 +13,16 @@ require 'rails/test_help'
 require 'with_advisory_lock'
 
 require 'minitest/autorun'
-require 'database_cleaner'
-require 'database_cleaner/active_record'
+require 'minitest/spec'
+require 'minitest/mock'
 require 'support/query_counter'
 require 'parallel'
-require 'timecop'
 
 # Configure parallel tests
 Thread.abort_on_exception = true
 
 class ActiveSupport::TestCase
-  # Configure DatabaseCleaner
   self.use_transactional_tests = false
-  parallelize(workers: 1)
 
   def self.startup
     # Validate environment variables when tests actually start running
@@ -33,18 +31,14 @@ class ActiveSupport::TestCase
     end
   end
 
-  setup do
-    # Replace the default transaction cleaner for the primary DB. Registering
-    # ApplicationRecord separately leaves it scanning other threads' connections.
-    DatabaseCleaner[:active_record].strategy = :truncation
-    DatabaseCleaner[:active_record, db: SecondaryRecord].strategy = :truncation
-    DatabaseCleaner[:active_record, db: LiteRecord].strategy = :truncation
-
-    DatabaseCleaner.start
-  end
-
   teardown do
-    DatabaseCleaner.clean
+    # Threaded tests commit outside the test connection's transaction.
+    [ApplicationRecord, SecondaryRecord, LiteRecord].each do |record|
+      record.with_connection do |connection|
+        tables = connection.tables - %w[schema_migrations ar_internal_metadata]
+        connection.truncate_tables(*tables) unless tables.empty?
+      end
+    end
   end
 
   def exceed_query_limit(num, &)

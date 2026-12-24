@@ -4,7 +4,7 @@ require 'test_helper'
 
 class CacheInvalidationTest < ActiveSupport::TestCase
   def setup
-    Timecop.travel(10.seconds.ago) do
+    travel_to(10.seconds.ago) do
       # create a long tree with 2 branch
       @root = MenuItem.create(
         name: SecureRandom.hex(10)
