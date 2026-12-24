@@ -41,6 +41,8 @@ module ClosureTree
     end
 
     def _ct_after_save
+      return true if @_ct_detaching
+
       if saved_changes[_ct.parent_column_name] || @was_new_record
         rebuild!
       elsif _ct.order_is_numeric?
@@ -65,13 +67,32 @@ module ClosureTree
 
     def _ct_before_destroy
       _ct.with_advisory_lock(self) do
-        _ct_adopt_children_to_grandparent if _ct.options[:dependent] == :adopt
-        delete_hierarchy_references(preserve_subtrees: _ct.options[:dependent] == :nullify)
+        dependent = _ct.options[:dependent]
+        _ct_adopt_children_to_grandparent if dependent == :adopt
+        delete_hierarchy_references(preserve_subtrees: dependent == :nullify)
+        if dependent == :nullify && _ct.positioned_by_parent?
+          # Rails' bulk nullification skips the callbacks that assign root positions.
+          children.scope.each { |child| child._ct_detach_for_destroy! }
+        end
       end
       true # don't prevent destruction
     end
 
+    protected def _ct_detach_for_destroy!
+      # The parent's set-based delete already removed all incoming paths.
+      # Run positioning's update callbacks without recursively rebuilding this subtree.
+      @_ct_detaching = true
+      update_attribute!(:parent, nil)
+    ensure
+      @_ct_detaching = false
+    end
+
     private def _ct_adopt_children_to_grandparent
+      if _ct.positioned_by_parent?
+        # Let positioning append children to the destination list in sibling order.
+        return children.scope.each { |child| child.update_attribute!(:parent, parent) }
+      end
+
       grandparent_id = read_attribute(_ct.parent_column_name)
       children_ids = self.class.where(_ct.parent_column_name => id).pluck(:id)
 

@@ -487,6 +487,34 @@ b.append_sibling(c)
 root.reload.children.pluck(:name) #=> ["b", "c", "a"]
 ```
 
+### Using the optional `positioning` gem
+
+If you use [positioning](https://github.com/brendon/positioning), let it manage
+an integer `position` column and let `closure_tree` read that order:
+
+```ruby
+class Category < ApplicationRecord
+  has_closure_tree order: :position
+  positioned on: :parent
+end
+```
+
+Add `gem 'positioning'` to your application's Gemfile only if you want this
+behavior. Don't enable `numeric_order: true` on the same column: `positioning`
+numbers siblings from 1 and manages their positions when they move.
+
+With `dependent: :nullify` (the default) or `:adopt`, destroying a node runs
+update callbacks on its direct children so they append to the roots or their
+grandparent's children in sibling order.
+
+When migrating from a nested set with `parent_id` and `lft`, assign positions
+within each sibling list (including roots), then rebuild the hierarchy:
+
+```ruby
+Category.heal_position_column!(lft: :asc)
+Category.rebuild!
+```
+
 ### Ordering Roots
 
 With numeric ordering, root nodes are, by default, assigned order values globally across the whole database
