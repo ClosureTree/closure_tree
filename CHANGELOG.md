@@ -6,6 +6,7 @@
 ### ⚠ BREAKING CHANGES
 
 * require Ruby 4.0 and Active Record 8.1 and run tests with padded_cell ([#505](https://github.com/ClosureTree/closure_tree/issues/505))
+* require `with_advisory_lock` 8.0.0 or newer ([#507](https://github.com/ClosureTree/closure_tree/pull/507))
 
 ### Features
 
@@ -14,6 +15,12 @@
 
 ### Bug Fixes
 
+* let PostgreSQL detect deadlocks between row and tree locks and raise if the tree lock cannot be acquired ([#502](https://github.com/ClosureTree/closure_tree/issues/502))
+* preload ordered descendants by generation and sibling order, and preserve ancestry paths with joined eager loading ([#70](https://github.com/ClosureTree/closure_tree/issues/70), [#372](https://github.com/ClosureTree/closure_tree/issues/372))
+* append persisted children at the end of the destination list ([#179](https://github.com/ClosureTree/closure_tree/issues/179))
+* delete the full subtree with `dependent: :delete_all` even without cascading foreign keys ([#242](https://github.com/ClosureTree/closure_tree/issues/242))
+* reject parent cycles before fixture hierarchies have been populated ([#424](https://github.com/ClosureTree/closure_tree/issues/424))
+* avoid ignored-order warnings and stale child collections during rebuilds ([#378](https://github.com/ClosureTree/closure_tree/issues/378))
 * allow preloading self_and_ancestors and self_and_descendants ([#499](https://github.com/ClosureTree/closure_tree/issues/499)) ([6adedd2](https://github.com/ClosureTree/closure_tree/commit/6adedd2efe60f4bf79d671f7a349e48d2c09f182))
 * avoid recursive rebuilds on nullify and isolate preload regressions ([#506](https://github.com/ClosureTree/closure_tree/issues/506)) ([8241c3e](https://github.com/ClosureTree/closure_tree/commit/8241c3eff506a80141fd745aa8d5e27ab64ee40b))
 * check the column passed to the ordered test matcher ([#500](https://github.com/ClosureTree/closure_tree/issues/500)) ([243c698](https://github.com/ClosureTree/closure_tree/commit/243c698bc70d74d191fb7d2ee515066842dce47e))

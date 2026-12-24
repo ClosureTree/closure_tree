@@ -416,7 +416,8 @@ class Tag < ApplicationRecord
 end
 ```
 
-If you want a specific order, add a new integer column to your model in a migration:
+For numeric ordering, add a **nullable** integer column. New and appended nodes
+can temporarily have a `NULL` position until the save callback numbers the siblings.
 
 ```ruby
 t.integer :sort_order
