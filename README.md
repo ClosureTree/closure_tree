@@ -128,10 +128,11 @@ Create a root node:
 grandparent = Tag.create(name: 'Grandparent')
 ```
 
-Child nodes are created by appending to the children collection:
+Create child nodes through the children collection:
 
 ```ruby
 parent = grandparent.children.create(name: 'Parent')
+child1 = parent.children.create(name: 'First Child')
 ```
 
 Or by appending to the children collection:
