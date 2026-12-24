@@ -858,6 +858,33 @@ module TagExamples
       assert_equal full_tree, @tag_class.hash_tree
     end
 
+    define_method 'test_hash_tree skips the depth aggregate without losing sibling order' do
+      root = @tag_class.create!(name: 'z')
+      b = root.children.create!(name: 'b')
+      a = root.children.create!(name: 'a')
+      leaf = a.children.create!(name: 'aa')
+
+      queries = sql_queries do
+        tree = @tag_class.hash_tree
+        assert_equal [root], tree.keys
+        assert_equal [a, b], tree.fetch(root).keys
+        assert_equal [leaf], tree.fetch(root).fetch(a).keys
+      end
+      assert_equal 1, queries.size
+      refute_match(/generation_depth/i, queries.first)
+    end
+
+    define_method 'test_hash_tree handles children fetched before their parents and keeps scoped roots' do
+      root = @tag_class.create!(name: 'z')
+      parent = root.children.create!(name: 'b')
+      child = parent.children.create!(name: 'a')
+
+      scope = @tag_class.order(:name)
+      assert_equal({ root => { parent => { child => {} } } }, scope.hash_tree)
+      assert_equal({ parent => { child => {} } }, scope.where.not(name: 'z').hash_tree)
+      assert_equal({ root => {} }, @tag_class.limit(1).hash_tree)
+    end
+
     define_method 'test_instance hash_tree returns {} for depth 0' do
       d1 = @tag_class.find_or_create_by_path %w[a b c1 d1]
       b = d1.parent.parent
