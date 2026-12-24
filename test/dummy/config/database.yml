@@ -15,3 +15,4 @@ test:
     <<: *default
     adapter: sqlite3
     database: "test/dummy/db/test.sqlite3"
+    schema_dump: sqlite_schema.rb
