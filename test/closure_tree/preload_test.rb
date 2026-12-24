@@ -26,6 +26,19 @@ class PreloadTest < ActiveSupport::TestCase
   end
 
   [Tag, UuidTag, SecondaryTag, MemoryTag].each do |klass|
+    test "#{klass} builds ancestry paths even if a joined eager load returns ancestors root first" do
+      root, mid, leaf = build_chain(klass)
+      records = klass.eager_load(:self_and_ancestors)
+                     .order(klass.hierarchy_class.arel_table[:generations].desc)
+                     .index_by(&:id)
+
+      assert_database_queries_count(0) do
+        assert_equal %w[root mid leaf], records[leaf.id].ancestry_path
+        assert_equal %w[root mid], records[mid.id].ancestry_path
+        assert_equal [root.id, mid.id, leaf.id], records[leaf.id].ancestry_path(klass.primary_key)
+      end
+    end
+
     %i[preload includes].each do |loader|
       test "#{klass} can #{loader} descendants by generation then sibling order for overlapping trees" do
         root, mid, leaf = build_chain(klass)
