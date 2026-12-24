@@ -11,6 +11,21 @@ class OrderValueCrossDatabaseTest < ActiveSupport::TestCase
     SecondaryTagHierarchy.delete_all
   end
 
+  [Label, SecondaryTag, MemoryTag].each do |klass|
+    test "#{klass}: append_child ignores a persisted node's old position" do
+      root, q2, q3, q4, q5 = %w[root q2 q3 q4 q5].map { |name| klass.create!(name:) }
+      [q3, q4, q5, q2].each { |child| root.append_child(child) }
+
+      assert_equal [q3, q4, q5, q2], root.children.reload.to_a
+      assert_equal [0, 1, 2, 3], root.children.map(&:order_value)
+      assert_equal [q3, q4, q5], q2.siblings_before.to_a
+
+      root.append_child(q4)
+      assert_equal [q3, q5, q2, q4], root.children.to_a
+      assert_equal [0, 1, 2, 3], root.children.map(&:order_value)
+    end
+  end
+
   # ===========================================
   # PostgreSQL (Label) Tests
   # ===========================================

@@ -50,9 +50,10 @@ module ClosureTree
           # Scope changed without parent change - reorder old scope's siblings
           _ct_reorder_prior_siblings_if_parent_changed
           _ct_reorder_siblings
-        elsif saved_changes[_ct.order_column_sym]
-          min = saved_changes[_ct.order_column_sym].min
-          _ct_reorder_siblings(min.negative? ? nil : min)
+        elsif (positions = saved_changes[_ct.order_column_sym])
+          # A partial reorder (position >= min) would exclude a NULL position.
+          min = positions.min unless positions.include?(nil)
+          _ct_reorder_siblings(min&.negative? ? nil : min)
         end
       end
       if saved_changes[_ct.parent_column_name] && !@was_new_record
