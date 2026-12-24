@@ -27,7 +27,7 @@ closure_tree has some great features:
   * 2 SQL INSERTs on node creation
   * 3 SQL INSERT/UPDATEs on node reparenting
 * __Support for [concurrency](#concurrency)__ (using [with_advisory_lock](https://github.com/ClosureTree/with_advisory_lock))
-* __Tested against ActiveRecord 7.2+ with Ruby 3.3+__
+* __Tested against ActiveRecord 8.1 with Ruby 4.0__
 * Support for reparenting children (and all their descendants)
 * Support for [single-table inheritance (STI)](#sti) within the hierarchy
 * ```find_or_create_by_path``` for [building out heterogeneous hierarchies quickly and conveniently](#find_or_create_by_path)
@@ -56,7 +56,7 @@ for a description of different tree storage algorithms.
 
 ## Installation
 
-Note that closure_tree only supports ActiveRecord 7.2 and later, and has test coverage for MySQL, PostgreSQL, and SQLite.
+Note that closure_tree only supports ActiveRecord 8.1 and later, and has test coverage for MySQL, PostgreSQL, and SQLite.
 
 1.  Add `gem 'closure_tree'` to your Gemfile
 
@@ -88,7 +88,7 @@ Note that closure_tree only supports ActiveRecord 7.2 and later, and has test co
     You may want to also [add a column for deterministic ordering of children](#deterministic-ordering), but that's optional.
 
     ```ruby
-    class AddParentIdToTag < ActiveRecord::Migration[7.2]
+    class AddParentIdToTag < ActiveRecord::Migration[8.1]
       def change
         add_column :tags, :parent_id, :integer
       end
@@ -775,13 +775,14 @@ end
 
 Closure tree is [tested under every valid combination](https://github.com/ClosureTree/closure_tree/blob/master/.github/workflows/ci.yml) of
 
-* Ruby 3.3+
-* ActiveRecord 7.2+
+* Ruby 4.0+
+* ActiveRecord 8.1+
 * PostgreSQL, MySQL, and SQLite. Concurrency tests are only run with MySQL and PostgreSQL.
 
 ```shell
 $ bundle
-$ rake test # this will run the tests
+$ bundle exec rake test # runs padded_cell
+$ bundle exec padded_cell -j 1 --coverage # include coverage
 ```
 
 By default the test are run with sqlite3 only. 

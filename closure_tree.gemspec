@@ -23,18 +23,11 @@ Gem::Specification.new do |gem|
 
   gem.files = Dir.glob('{lib}/**/*') + Dir.glob('bin/*') + %w[README.md CHANGELOG.md MIT-LICENSE closure_tree.gemspec]
 
-  gem.required_ruby_version = '>= 3.3.0'
+  gem.required_ruby_version = '>= 4.0'
 
-  gem.add_dependency 'activerecord', '>= 7.2.0'
+  gem.add_dependency 'activerecord', '>= 8.1'
   gem.add_dependency 'with_advisory_lock', '>= 7.6.0'
   gem.add_dependency 'zeitwerk', '~> 2.7'
 
-  gem.add_development_dependency 'database_cleaner'
-  gem.add_development_dependency 'minitest', '~> 5.0'
-  gem.add_development_dependency 'minitest-reporters'
   gem.add_development_dependency 'parallel'
-  gem.add_development_dependency 'simplecov'
-  gem.add_development_dependency 'timecop'
-  # gem.add_development_dependency 'byebug'
-  # gem.add_development_dependency 'ruby-prof' # <- don't need this normally.
 end

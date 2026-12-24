@@ -6,14 +6,7 @@ gemspec
 
 gem 'dotenv'
 
-rails_version = ENV['RAILS_VERSION'] || '8.0'
-if rails_version == 'edge'
-  gem 'activerecord', github: 'rails/rails'
-  gem 'railties', github: 'rails/rails'
-else
-  gem 'activerecord', "~> #{rails_version}"
-  gem 'railties', "~> #{rails_version}"
-end
+gem 'railties', '~> 8.1.0'
 
 platforms :mri, :truffleruby do
   # Database adapters
@@ -24,8 +17,8 @@ end
 
 # Testing gems
 group :test do
-  gem 'maxitest'
-  gem 'mocha'
+  gem 'minitest-mock'
+  gem 'padded_cell', '~> 0.5.1', require: false
 end
 
 # Development gems
