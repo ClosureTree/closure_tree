@@ -38,12 +38,22 @@ module ClosureTree
                through: :ancestor_hierarchies,
                source: :ancestor
 
-      has_many :descendant_hierarchies, *_ct.has_many_order_without_option(order_by_generations),
+      # The preloader fetches hierarchy rows separately from the nodes. Keep
+      # both sort keys on those rows: generations are relative to each owner.
+      tree = _ct
+      descendant_order = lambda {
+        scope = order(:generations)
+        next scope unless tree.order_option?
+
+        # A lazy through query already joins the nodes. Don't propagate the
+        # order's implicit references and cause Rails to join them twice.
+        scope.joins(:descendant).merge(tree.model_class.unscoped.order(tree.order_by)).except(:references)
+      }
+      has_many :descendant_hierarchies, descendant_order,
                class_name: _ct.hierarchy_class_name,
                foreign_key: 'ancestor_id'
 
-      descendants_order = _ct.order_option? ? _ct.has_many_order_with_option(order_by_generations) : []
-      has_many :self_and_descendants, *descendants_order,
+      has_many :self_and_descendants,
                through: :descendant_hierarchies,
                source: :descendant
     end

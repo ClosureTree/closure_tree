@@ -3,7 +3,43 @@
 require 'test_helper'
 
 describe ClosureTree::HierarchyMaintenance do
+  describe 'cycle validation without hierarchy fixtures' do
+    it 'rejects self and descendants even before the hierarchy is populated' do
+      MemoryTag.insert_all!([
+        { id: 1, name: 'root', parent_id: nil },
+        { id: 2, name: 'mid', parent_id: 1 },
+        { id: 3, name: 'leaf', parent_id: 2 }
+      ])
+
+      root = MemoryTag.find(1)
+      [1, 3].each do |parent_id|
+        refute root.update(parent_id:)
+        assert root.errors[:parent_id].present?
+      end
+      assert_nil root.reload.parent_id
+    end
+  end
+
   describe '.rebuild!' do
+    it 'batches ordered roots and children without discarding a scoped order' do
+      ActiveRecord.stub(:error_on_ignored_order, true) do
+        root = MemoryTag.create!(name: 'root')
+        last = root.children.create!(name: 'last')
+        first = root.prepend_child(MemoryTag.new(name: 'first'))
+        MemoryTag.rebuild!
+        assert_equal [root, first, last], root.reload.self_and_descendants.to_a
+      end
+    end
+
+    it 'does not cache an empty child collection when numbering a new parent' do
+      parent = Label.create!(name: 'parent')
+      refute parent.children.loaded?
+      child = Label.create!(name: 'child', mother_id: parent.id)
+      assert_equal [child], parent.children.to_a
+      parent.destroy!
+      refute Label.exists?(child.id)
+    end
+
     it 'rebuild tree' do
       20.times do |counter|
         Metal.create(value: "Nitro-#{counter}", parent: Metal.all.sample)

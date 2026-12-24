@@ -51,10 +51,10 @@ describe ClosureTree::Support do
     assert_equal({ timeout_seconds: 10 }, received_options, 'options should include timeout_seconds when timeout is configured')
   end
 
-  it 'calls :with_advisory_lock when with_advisory_lock is true and timeout is nil' do
+  it 'calls :with_advisory_lock! even without a timeout' do
     received_options = nil
     called = false
-    model.stub(:with_advisory_lock, ->(_lock_name, opts, &block) {
+    model.stub(:with_advisory_lock!, ->(_lock_name, opts, &block) {
       received_options = opts
       block.call
     }) do

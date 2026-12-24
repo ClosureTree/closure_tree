@@ -136,7 +136,16 @@ module ClosureTree
     end
 
     def append_child(child_node)
-      add_child(child_node)
+      return add_child(child_node) if child_node.new_record?
+
+      # A persisted position belongs to the old list. Like a new node, an
+      # unpositioned child sorts last when the save callback numbers siblings.
+      child_node.order_value = nil
+      return add_child(child_node) unless persisted? && child_node._ct_parent_id == _ct_id
+
+      # Appending through << again would duplicate an already loaded child.
+      children.reset if child_node.save
+      child_node
     end
 
     def prepend_child(child_node)

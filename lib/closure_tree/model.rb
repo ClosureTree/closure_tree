@@ -60,7 +60,20 @@ module ClosureTree
     # to the +name_column+.
     # (so child.ancestry_path == +%w{grandparent parent child}+
     def ancestry_path(to_s_column = _ct.name_column)
-      self_and_ancestors.map { |n| n.send to_s_column.to_sym }.reverse
+      nodes = self_and_ancestors.to_a
+      # A joined eager load uses the outer query's order, not the association's.
+      # Follow the loaded parent keys without fetching each parent separately.
+      unless nodes.each_cons(2).all? { |node, ancestor| node._ct_parent_id == ancestor._ct_id }
+        by_id = nodes.index_by(&:_ct_id)
+        chain = []
+        next_id = _ct_id
+        while (node = by_id.delete(next_id))
+          chain << node
+          next_id = node._ct_parent_id
+        end
+        nodes = chain if by_id.empty? # A scoped association may omit intermediate nodes.
+      end
+      nodes.reverse_each.map { |node| node.send(to_s_column.to_sym) }
     end
 
     def child_ids

@@ -158,25 +158,24 @@ module ClosureTree
     end
 
     def with_advisory_lock(instance = nil, &block)
-      lock_method = options[:advisory_lock_timeout_seconds].present? ? :with_advisory_lock! : :with_advisory_lock
-      if options[:with_advisory_lock] && connection.supports_advisory_locks? && model_class.respond_to?(lock_method)
-        lock_options = advisory_lock_options
-        if use_transaction_level_lock?
+      return yield unless options[:with_advisory_lock] && connection.supports_advisory_locks?
+
+      lock_options = advisory_lock_options
+      if connection.adapter_name.match?(/postg/i) && connection.transaction_open?
+        # Ruby polling hides waits from PostgreSQL's deadlock detector when
+        # the transaction already holds row locks. Keep explicit timeouts bounded.
+        lock_options[:blocking] = true unless lock_options.key?(:timeout_seconds)
+        if connection.open_transactions == 1 && connection.current_transaction.joinable?
           connection.materialize_transactions
-          lock_options = lock_options.merge(transaction: true)
+          lock_options[:transaction] = true
         end
-        model_class.public_send(lock_method, advisory_lock_name(instance), lock_options) do
-          transaction(&block)
-        end
-      else
-        yield
       end
-    end
 
-    private def use_transaction_level_lock?
-      return false unless connection.adapter_name.match?(/postg/i)
-
-      connection.open_transactions == 1 && connection.current_transaction.joinable?
+      # A blocking lock can fail on deadlock even without a timeout. Never
+      # report a successful save if the hierarchy update didn't run.
+      model_class.with_advisory_lock!(advisory_lock_name(instance), lock_options) do
+        transaction(&block)
+      end
     end
 
     def build_ancestry_attr_path(path, attributes)

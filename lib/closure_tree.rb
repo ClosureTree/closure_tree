@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'active_record'
+require 'with_advisory_lock'
 require 'zeitwerk'
 
 loader = Zeitwerk::Loader.for_gem

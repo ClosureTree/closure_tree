@@ -29,10 +29,29 @@ module ClosureTree
          !new_record? && # don't validate for cycles if we're a new record
          changes[_ct.parent_column_name] && # don't validate for cycles if we didn't change our parent
          parent.present? && # don't validate if we're root
-         parent.self_and_ancestors.include?(self) # < this is expensive :\
+         _ct_parent_creates_cycle?
         errors.add(_ct.parent_column_sym,
                    I18n.t('closure_tree.loop_error', default: 'You cannot add an ancestor as a descendant'))
       end
+    end
+
+    private def _ct_parent_creates_cycle?
+      return true if parent == self
+
+      # Normally the reflexive row proves that the parent's hierarchy exists.
+      # Fixtures and bulk imports may have inserted only the adjacency list.
+      ids = hierarchy_class.where(descendant_id: parent._ct_id, ancestor_id: [_ct_id, parent._ct_id])
+                           .pluck(:ancestor_id)
+      return ids.include?(_ct_id) if ids.any?
+
+      seen = Set[self]
+      node = parent
+      while node
+        return true unless seen.add?(node)
+
+        node = node.parent
+      end
+      false
     end
 
     def _ct_before_save
@@ -50,9 +69,10 @@ module ClosureTree
           # Scope changed without parent change - reorder old scope's siblings
           _ct_reorder_prior_siblings_if_parent_changed
           _ct_reorder_siblings
-        elsif saved_changes[_ct.order_column_sym]
-          min = saved_changes[_ct.order_column_sym].min
-          _ct_reorder_siblings(min.negative? ? nil : min)
+        elsif (positions = saved_changes[_ct.order_column_sym])
+          # A partial reorder (position >= min) would exclude a NULL position.
+          min = positions.min unless positions.include?(nil)
+          _ct_reorder_siblings(min&.negative? ? nil : min)
         end
       end
       if saved_changes[_ct.parent_column_name] && !@was_new_record
@@ -69,13 +89,30 @@ module ClosureTree
       _ct.with_advisory_lock(self) do
         dependent = _ct.options[:dependent]
         _ct_adopt_children_to_grandparent if dependent == :adopt
+        # Rails' :delete_all skips child callbacks, so it only handles direct
+        # children. Capture deeper descendants before deleting their paths.
+        if dependent == :delete_all
+          deeper = hierarchy_class.where(ancestor_id: _ct_id).where('generations > 1')
+                                  .order(generations: :desc).pluck(:generations, :descendant_id)
+        end
         delete_hierarchy_references(preserve_subtrees: dependent == :nullify)
+        _ct_delete_deeper_descendants(deeper) if deeper
         if dependent == :nullify && _ct.positioned_by_parent?
           # Rails' bulk nullification skips the callbacks that assign root positions.
           children.scope.each { |child| child._ct_detach_for_destroy! }
         end
       end
       true # don't prevent destruction
+    end
+
+    private def _ct_delete_deeper_descendants(rows)
+      # Delete leaves first for self-referential foreign keys. Bound the
+      # number of parameters per statement even for very wide trees.
+      rows.chunk(&:first).each do |_, level|
+        level.each_slice(1000) do |batch|
+          _ct.model_class.where(_ct.model_class.primary_key => batch.map(&:last)).delete_all
+        end
+      end
     end
 
     protected def _ct_detach_for_destroy!
@@ -102,7 +139,7 @@ module ClosureTree
       self.class.where(id: children_ids).update_all(_ct.parent_column_name => grandparent_id)
 
       # Rebuild hierarchy for each child
-      self.class.where(id: children_ids).find_each(&:rebuild!)
+      self.class.where(id: children_ids).reorder(nil).find_each(&:rebuild!)
     end
 
     def rebuild!(called_by_rebuild = false)
@@ -125,9 +162,14 @@ module ClosureTree
           _ct_reorder_siblings unless called_by_rebuild
         end
 
-        children.find_each { |c| c.rebuild!(true) }
-
-        _ct_reorder_children if _ct.order_is_numeric? && children.present?
+        # Batches use primary key order. Apply sibling ordering once, after
+        # rebuilding the children, without loading the whole collection.
+        had_children = false
+        children.reorder(nil).find_each do |child|
+          had_children = true
+          child.rebuild!(true)
+        end
+        _ct_reorder_children if _ct.order_is_numeric? && had_children
       end
     end
 
@@ -156,7 +198,7 @@ module ClosureTree
       def rebuild!
         _ct.with_advisory_lock do
           cleanup!
-          roots.find_each { |n| n.send(:rebuild!) } # roots just uses the parent_id column, so this is safe.
+          roots.reorder(nil).find_each(&:rebuild!)
         end
         nil
       end

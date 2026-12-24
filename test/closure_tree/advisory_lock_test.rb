@@ -136,6 +136,41 @@ class AdvisoryLockTest < ActiveSupport::TestCase
            'lock must be released after the transaction commits'
   end
 
+  def test_postgres_detects_a_cycle_between_row_and_tree_locks
+    skip 'PostgreSQL only' unless postgresql?
+
+    parent_a, parent_b, first, second = %w[a b first second].map { |name| Tag.create!(name:) }
+    row_locked = Queue.new
+    worker = nil
+    begin
+      outcome = tree_transaction do
+        first.update!(parent: parent_a) # Holds the tree lock until commit.
+        worker = Thread.new do
+          Tag.connection_pool.with_connection do
+            tree_transaction do
+              node = Tag.lock.find(second.id)
+              row_locked << true
+              node.update!(parent: parent_b) # Waits for the tree lock.
+            end
+          end
+        end
+
+        assert row_locked.pop(timeout: 10), 'worker never locked the second row'
+        second.update!(parent: parent_a) # Waits for the row lock.
+      end
+    ensure
+      if worker && !worker.join(10)
+        worker.kill.join(5)
+        flunk 'worker did not finish within 10s'
+      end
+    end
+
+    assert_equal [:committed, :rolled_back], [outcome, worker.value].sort
+    expected_parent = outcome == :committed ? parent_a : parent_b
+    assert_equal expected_parent, second.reload.parent
+    assert_equal [second, expected_parent], second.self_and_ancestors.to_a
+  end
+
   def test_lock_released_at_block_end_without_surrounding_transaction
     skip 'PostgreSQL only' unless Tag.connection.adapter_name.match?(/postg/i)
 
@@ -159,6 +194,17 @@ class AdvisoryLockTest < ActiveSupport::TestCase
   end
 
   private
+
+  def tree_transaction
+    Tag.transaction do
+      # A regression must fail the test, not hang the suite.
+      Tag.connection.execute("SET LOCAL statement_timeout = '5s'")
+      yield
+    end
+    :committed
+  rescue ActiveRecord::Deadlocked, WithAdvisoryLock::FailedToAcquireLock
+    :rolled_back
+  end
 
   def with_temporary_model(&block)
     # Create a named temporary class

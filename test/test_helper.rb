@@ -10,7 +10,6 @@ Dotenv.load
 
 require_relative 'dummy/config/environment'
 require 'rails/test_help'
-require 'with_advisory_lock'
 
 require 'minitest/autorun'
 require 'minitest/spec'
