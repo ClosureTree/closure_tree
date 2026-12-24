@@ -38,4 +38,39 @@ class HierarchyInheritanceTest < ActiveSupport::TestCase
     assert_equal ApplicationRecord, MetalHierarchy.superclass,
       "MetalHierarchy should inherit from ApplicationRecord, not Metal"
   end
+
+  # Test for issue #501: abstract classes between the model and the class that owns
+  # its connection can hold validations and callbacks too
+  class NamedRecord < ApplicationRecord
+    self.abstract_class = true
+    validates :name, presence: true
+  end
+
+  class NamedTag < NamedRecord
+    self.table_name = Tag.table_name
+    has_closure_tree
+  end
+
+  class NamedSecondaryRecord < SecondaryRecord
+    self.abstract_class = true
+    validates :name, presence: true
+  end
+
+  class NamedSecondaryTag < NamedSecondaryRecord
+    self.table_name = SecondaryTag.table_name
+    has_closure_tree
+  end
+
+  test 'hierarchy class does not inherit from an abstract class below the connection class' do
+    assert_equal ApplicationRecord, NamedTag.hierarchy_class.superclass
+    assert_equal SecondaryRecord, NamedSecondaryTag.hierarchy_class.superclass
+
+    [NamedTag, NamedSecondaryTag].each do |model|
+      root = model.create!(name: 'root')
+      child = root.children.create!(name: 'child')
+
+      assert_equal [child], root.reload.descendants.to_a
+      assert_equal model.connection_specification_name, model.hierarchy_class.connection_specification_name
+    end
+  end
 end
