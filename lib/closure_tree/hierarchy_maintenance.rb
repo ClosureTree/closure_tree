@@ -29,7 +29,7 @@ module ClosureTree
          !new_record? && # don't validate for cycles if we're a new record
          changes[_ct.parent_column_name] && # don't validate for cycles if we didn't change our parent
          parent.present? && # don't validate if we're root
-          _ct_parent_creates_cycle?
+         _ct_parent_creates_cycle?
         errors.add(_ct.parent_column_sym,
                    I18n.t('closure_tree.loop_error', default: 'You cannot add an ancestor as a descendant'))
       end
@@ -89,13 +89,30 @@ module ClosureTree
       _ct.with_advisory_lock(self) do
         dependent = _ct.options[:dependent]
         _ct_adopt_children_to_grandparent if dependent == :adopt
+        # Rails' :delete_all skips child callbacks, so it only handles direct
+        # children. Capture deeper descendants before deleting their paths.
+        if dependent == :delete_all
+          deeper = hierarchy_class.where(ancestor_id: _ct_id).where('generations > 1')
+                                  .order(generations: :desc).pluck(:generations, :descendant_id)
+        end
         delete_hierarchy_references(preserve_subtrees: dependent == :nullify)
+        _ct_delete_deeper_descendants(deeper) if deeper
         if dependent == :nullify && _ct.positioned_by_parent?
           # Rails' bulk nullification skips the callbacks that assign root positions.
           children.scope.each { |child| child._ct_detach_for_destroy! }
         end
       end
       true # don't prevent destruction
+    end
+
+    private def _ct_delete_deeper_descendants(rows)
+      # Delete leaves first for self-referential foreign keys. Bound the
+      # number of parameters per statement even for very wide trees.
+      rows.chunk(&:first).each do |_, level|
+        level.each_slice(1000) do |batch|
+          _ct.model_class.where(_ct.model_class.primary_key => batch.map(&:last)).delete_all
+        end
+      end
     end
 
     protected def _ct_detach_for_destroy!
