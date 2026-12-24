@@ -1,98 +1,97 @@
 # frozen_string_literal: true
 
-require 'erb'
-require 'active_record'
-require 'with_advisory_lock'
-require 'tmpdir'
 require 'securerandom'
-require 'minitest'
+ENV['RAILS_ENV'] = 'test'
+ENV['WITH_ADVISORY_LOCK_PREFIX'] ||= SecureRandom.hex
+
+require 'dotenv'
+Dotenv.load
+
+require_relative 'dummy/config/environment'
+require 'rails/test_help'
+require 'with_advisory_lock'
+
 require 'minitest/autorun'
 require 'database_cleaner'
+require 'database_cleaner/active_record'
 require 'support/query_counter'
 require 'parallel'
 require 'timecop'
 
-ActiveRecord::Base.configurations = {
-  default_env: {
-    url: ENV.fetch('DATABASE_URL', "sqlite3://#{Dir.tmpdir}/#{SecureRandom.hex}.sqlite3"),
-    properties: { allowPublicKeyRetrieval: true } # for JRuby madness
-  }
-}
-
-ENV['WITH_ADVISORY_LOCK_PREFIX'] ||= SecureRandom.hex
-
-ActiveRecord::Base.establish_connection
-
-def env_db
-  @env_db ||= if ActiveRecord::Base.respond_to?(:connection_db_config)
-                ActiveRecord::Base.connection_db_config.adapter
-              else
-                ActiveRecord::Base.connection_config[:adapter]
-              end.to_sym
-end
-
-ActiveRecord::Migration.verbose = false
-ActiveRecord::Base.table_name_prefix = ENV['DB_PREFIX'].to_s
-ActiveRecord::Base.table_name_suffix = ENV['DB_SUFFIX'].to_s
-ActiveRecord::Base.establish_connection
-
-# Use in specs to skip some tests
-def sqlite?
-  env_db == :sqlite3
-end
-
-ActiveRecord::Base.connection.recreate_database('closure_tree_test') unless sqlite?
-puts "Testing with #{env_db} database, ActiveRecord #{ActiveRecord.gem_version} and #{RUBY_ENGINE} #{RUBY_ENGINE_VERSION} as #{RUBY_VERSION}"
-
-DatabaseCleaner.strategy = :truncation
-
-module Minitest
-  class Spec
-    include QueryCounter
-
-    before :each do
-      ENV['FLOCK_DIR'] = Dir.mktmpdir
-      DatabaseCleaner.start
-    end
-
-    after :each do
-      FileUtils.remove_entry_secure ENV['FLOCK_DIR']
-      DatabaseCleaner.clean
-    end
-  end
-end
+# Configure parallel tests
+Thread.abort_on_exception = true
 
 class ActiveSupport::TestCase
-  def exceed_query_limit(num, &block)
+  # Configure DatabaseCleaner
+  self.use_transactional_tests = false
+  parallelize(workers: 1)
+
+  def self.startup
+    # Validate environment variables when tests actually start running
+    %w[DATABASE_URL_PG DATABASE_URL_MYSQL].each do |var|
+      warn "Warning: Missing environment variable: #{var}" if ENV[var].nil? || ENV[var].empty?
+    end
+  end
+
+  setup do
+    # Replace the default transaction cleaner for the primary DB. Registering
+    # ApplicationRecord separately leaves it scanning other threads' connections.
+    DatabaseCleaner[:active_record].strategy = :truncation
+    DatabaseCleaner[:active_record, db: SecondaryRecord].strategy = :truncation
+    DatabaseCleaner[:active_record, db: LiteRecord].strategy = :truncation
+
+    DatabaseCleaner.start
+  end
+
+  teardown do
+    DatabaseCleaner.clean
+  end
+
+  def exceed_query_limit(num, &)
     counter = QueryCounter.new
-    ActiveSupport::Notifications.subscribed(counter.to_proc, 'sql.active_record', &block)
+    ActiveSupport::Notifications.subscribed(counter.to_proc, 'sql.active_record', &)
     assert counter.query_count <= num, "Expected to run maximum #{num} queries, but ran #{counter.query_count}"
   end
 
   class QueryCounter
-  attr_reader :query_count
+    attr_reader :query_count
 
-  def initialize
-    @query_count = 0
-  end
+    def initialize
+      @query_count = 0
+    end
 
-  def to_proc
-    lambda(&method(:callback))
-  end
+    def to_proc
+      method(:callback)
+    end
 
-  def callback(name, start, finish, message_id, values)
-    @query_count += 1 unless %w(CACHE SCHEMA).include?(values[:name])
+    def callback(_name, _start, _finish, _message_id, values)
+      @query_count += 1 unless %w[CACHE SCHEMA].include?(values[:name])
+    end
   end
 end
+
+# Helper methods available globally
+def env_db(connection = ActiveRecord::Base.connection)
+  connection.adapter_name.downcase.to_sym
 end
 
-# Configure parallel tests
-Thread.abort_on_exception = true
+def sqlite?(connection = ActiveRecord::Base.connection)
+  env_db(connection) == :sqlite3
+end
 
-# Configure advisory_lock
-# See: https://github.com/ClosureTree/with_advisory_lock
-ENV['WITH_ADVISORY_LOCK_PREFIX'] ||= SecureRandom.hex
+def postgresql?(connection = ActiveRecord::Base.connection)
+  env_db(connection) == :postgresql
+end
 
-require 'closure_tree'
-require_relative '../spec/support/schema'
-require_relative '../spec/support/models'
+def mysql?(connection = ActiveRecord::Base.connection)
+  %i[mysql2 trilogy].include?(env_db(connection))
+end
+
+# Load support files
+require_relative 'support/query_counter'
+
+# Include QueryCounter in Minitest
+Minitest::Test.include QueryCounter
+
+puts "Testing ActiveRecord #{ActiveRecord.gem_version} and Ruby #{RUBY_VERSION}"
+puts "Connection Pool size: #{ActiveRecord::Base.connection_pool.size}"
