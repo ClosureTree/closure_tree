@@ -1,5 +1,26 @@
 # Changelog
 
+## [10.0.0](https://github.com/ClosureTree/closure_tree/compare/closure_tree/v9.8.0...closure_tree/v10.0.0) (2026-12-24)
+
+
+### ⚠ BREAKING CHANGES
+
+* require Ruby 4.0 and Active Record 8.1 and run tests with padded_cell ([#505](https://github.com/ClosureTree/closure_tree/issues/505))
+
+### Features
+
+* require Ruby 4.0 and Active Record 8.1 and run tests with padded_cell ([#505](https://github.com/ClosureTree/closure_tree/issues/505)) ([82f3aff](https://github.com/ClosureTree/closure_tree/commit/82f3affc9650b919ee4e2e379bc9d6583cda1a46))
+
+
+### Bug Fixes
+
+* allow preloading self_and_ancestors and self_and_descendants ([#499](https://github.com/ClosureTree/closure_tree/issues/499)) ([6adedd2](https://github.com/ClosureTree/closure_tree/commit/6adedd2efe60f4bf79d671f7a349e48d2c09f182))
+* avoid recursive rebuilds on nullify and isolate preload regressions ([#506](https://github.com/ClosureTree/closure_tree/issues/506)) ([8241c3e](https://github.com/ClosureTree/closure_tree/commit/8241c3eff506a80141fd745aa8d5e27ab64ee40b))
+* check the column passed to the ordered test matcher ([#500](https://github.com/ClosureTree/closure_tree/issues/500)) ([243c698](https://github.com/ClosureTree/closure_tree/commit/243c698bc70d74d191fb7d2ee515066842dce47e))
+* don't inherit the hierarchy class from abstract classes below the connection class ([#503](https://github.com/ClosureTree/closure_tree/issues/503)) ([5d3212a](https://github.com/ClosureTree/closure_tree/commit/5d3212affbeada5f7f24533945f71855881b992b)), refs [#501](https://github.com/ClosureTree/closure_tree/issues/501)
+* preserve dirty tracking when reordering siblings with numeric_order ([#498](https://github.com/ClosureTree/closure_tree/issues/498)) ([e9f57cf](https://github.com/ClosureTree/closure_tree/commit/e9f57cf9d4e2248aa20e062cf06ddf31e29ae872))
+* preserve sibling positions with optional positioning on parent deletion ([#508](https://github.com/ClosureTree/closure_tree/issues/508)) ([e4e9809](https://github.com/ClosureTree/closure_tree/commit/e4e9809b0418eae82ff2b7a801ea0164514c7a1b))
+
 ## [9.8.0](https://github.com/ClosureTree/closure_tree/compare/closure_tree/v9.7.0...closure_tree/v9.8.0) (2026-08-05)
 
 
