@@ -34,8 +34,9 @@ class ActiveSupport::TestCase
   end
 
   setup do
-    # Configure DatabaseCleaner for each database connection
-    DatabaseCleaner[:active_record, db: ApplicationRecord].strategy = :truncation
+    # Replace the default transaction cleaner for the primary DB. Registering
+    # ApplicationRecord separately leaves it scanning other threads' connections.
+    DatabaseCleaner[:active_record].strategy = :truncation
     DatabaseCleaner[:active_record, db: SecondaryRecord].strategy = :truncation
     DatabaseCleaner[:active_record, db: LiteRecord].strategy = :truncation
 
