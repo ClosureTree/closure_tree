@@ -26,7 +26,7 @@ Gem::Specification.new do |gem|
   gem.required_ruby_version = '>= 4.0'
 
   gem.add_dependency 'activerecord', '>= 8.1'
-  gem.add_dependency 'with_advisory_lock', '>= 7.6.0'
+  gem.add_dependency 'with_advisory_lock', '>= 8.0.0'
   gem.add_dependency 'zeitwerk', '~> 2.7'
 
   gem.add_development_dependency 'parallel'
