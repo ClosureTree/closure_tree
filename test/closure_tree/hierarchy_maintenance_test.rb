@@ -3,6 +3,23 @@
 require 'test_helper'
 
 describe ClosureTree::HierarchyMaintenance do
+  describe 'cycle validation without hierarchy fixtures' do
+    it 'rejects self and descendants even before the hierarchy is populated' do
+      MemoryTag.insert_all!([
+        { id: 1, name: 'root', parent_id: nil },
+        { id: 2, name: 'mid', parent_id: 1 },
+        { id: 3, name: 'leaf', parent_id: 2 }
+      ])
+
+      root = MemoryTag.find(1)
+      [1, 3].each do |parent_id|
+        refute root.update(parent_id:)
+        assert root.errors[:parent_id].present?
+      end
+      assert_nil root.reload.parent_id
+    end
+  end
+
   describe '.rebuild!' do
     it 'batches ordered roots and children without discarding a scoped order' do
       ActiveRecord.stub(:error_on_ignored_order, true) do

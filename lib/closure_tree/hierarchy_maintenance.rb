@@ -29,10 +29,29 @@ module ClosureTree
          !new_record? && # don't validate for cycles if we're a new record
          changes[_ct.parent_column_name] && # don't validate for cycles if we didn't change our parent
          parent.present? && # don't validate if we're root
-         parent.self_and_ancestors.include?(self) # < this is expensive :\
+          _ct_parent_creates_cycle?
         errors.add(_ct.parent_column_sym,
                    I18n.t('closure_tree.loop_error', default: 'You cannot add an ancestor as a descendant'))
       end
+    end
+
+    private def _ct_parent_creates_cycle?
+      return true if parent == self
+
+      # Normally the reflexive row proves that the parent's hierarchy exists.
+      # Fixtures and bulk imports may have inserted only the adjacency list.
+      ids = hierarchy_class.where(descendant_id: parent._ct_id, ancestor_id: [_ct_id, parent._ct_id])
+                           .pluck(:ancestor_id)
+      return ids.include?(_ct_id) if ids.any?
+
+      seen = Set[self]
+      node = parent
+      while node
+        return true unless seen.add?(node)
+
+        node = node.parent
+      end
+      false
     end
 
     def _ct_before_save
