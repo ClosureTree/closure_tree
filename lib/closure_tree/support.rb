@@ -42,18 +42,18 @@ module ClosureTree
 
     # Find the abstract base class for database connection
     # This ensures hierarchy class uses the same database but doesn't inherit
-    # validations/callbacks from STI parent classes (issue #392)
+    # validations/callbacks from STI parent classes (issue #392) or from abstract
+    # classes below the one that owns the connection (issue #501)
     def abstract_base_class
       klass = model_class
       while klass.superclass != ActiveRecord::Base
         parent = klass.superclass
-        # Stop at abstract class (ApplicationRecord, SecondaryRecord, etc.)
-        return parent if parent.abstract_class?
-        # Stop at connection boundary (handles non-abstract parents with custom connections)
+        # Stop at connection boundary (SecondaryRecord, or a non-abstract parent with a custom connection)
         return parent if parent.connection_specification_name != parent.superclass.connection_specification_name
         klass = parent
       end
-      ActiveRecord::Base
+      # The topmost class, usually ApplicationRecord
+      klass.abstract_class? ? klass : ActiveRecord::Base
     end
 
     def hierarchy_class_for_model

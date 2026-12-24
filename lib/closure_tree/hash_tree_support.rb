@@ -3,6 +3,9 @@
 module ClosureTree
   module HashTreeSupport
     def default_tree_scope(scope, limit_depth = nil)
+      # Depth affects which rows are selected only when filtering or paginating.
+      return scope_with_order(scope) unless limit_depth || scope.limit_value || scope.offset_value
+
       # Deepest generation, within limit, for each descendant
       # NOTE: Postgres requires HAVING clauses to always contains aggregate functions (!!)
 
@@ -49,11 +52,11 @@ module ClosureTree
     # Builds nested hash structure using the scope returned from the passed in scope
     def build_hash_tree(tree_scope)
       tree = ActiveSupport::OrderedHash.new
-      id_to_hash = {}
-
-      tree_scope.each do |ea|
-        h = id_to_hash[ea.id] = ActiveSupport::OrderedHash.new
-        (id_to_hash[ea._ct_parent_id] || tree)[ea] = h
+      # Sibling order can put a child before its parent. Allocate all branches
+      # first so only nodes whose parents are outside the scope become roots.
+      branches = tree_scope.to_h { |node| [node.id, ActiveSupport::OrderedHash.new] }
+      tree_scope.each do |node|
+        (branches[node._ct_parent_id] || tree)[node] = branches.fetch(node.id)
       end
       tree
     end

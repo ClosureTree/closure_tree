@@ -66,8 +66,7 @@ module ClosureTree
     def _ct_before_destroy
       _ct.with_advisory_lock(self) do
         _ct_adopt_children_to_grandparent if _ct.options[:dependent] == :adopt
-        delete_hierarchy_references
-        self.class.find(id).children.find_each(&:rebuild!) if _ct.options[:dependent] == :nullify
+        delete_hierarchy_references(preserve_subtrees: _ct.options[:dependent] == :nullify)
       end
       true # don't prevent destruction
     end
@@ -111,7 +110,7 @@ module ClosureTree
       end
     end
 
-    def delete_hierarchy_references
+    def delete_hierarchy_references(preserve_subtrees: false)
       _ct.with_advisory_lock(self) do
         # The crazy double-wrapped sub-subselect works around MySQL's limitation of subselects on the same table that is being mutated.
         # It shouldn't affect performance of postgresql.
@@ -120,6 +119,12 @@ module ClosureTree
 
         hierarchy_table = hierarchy_class.arel_table
         delete_query = _ct.build_hierarchy_delete_query(hierarchy_table, id)
+        if preserve_subtrees
+          # Nullifying the children only breaks paths through this node. Paths
+          # within each surviving subtree keep their original generation counts.
+          ancestors = hierarchy_class.where(descendant_id: id).pluck(:ancestor_id)
+          delete_query.where(hierarchy_table[:ancestor_id].in(ancestors))
+        end
         _ct.connection.execute(_ct.to_sql_with_connection(delete_query))
       end
     end
