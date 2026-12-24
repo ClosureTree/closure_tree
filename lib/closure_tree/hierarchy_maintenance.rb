@@ -103,7 +103,7 @@ module ClosureTree
       self.class.where(id: children_ids).update_all(_ct.parent_column_name => grandparent_id)
 
       # Rebuild hierarchy for each child
-      self.class.where(id: children_ids).find_each(&:rebuild!)
+      self.class.where(id: children_ids).reorder(nil).find_each(&:rebuild!)
     end
 
     def rebuild!(called_by_rebuild = false)
@@ -126,9 +126,14 @@ module ClosureTree
           _ct_reorder_siblings unless called_by_rebuild
         end
 
-        children.find_each { |c| c.rebuild!(true) }
-
-        _ct_reorder_children if _ct.order_is_numeric? && children.present?
+        # Batches use primary key order. Apply sibling ordering once, after
+        # rebuilding the children, without loading the whole collection.
+        had_children = false
+        children.reorder(nil).find_each do |child|
+          had_children = true
+          child.rebuild!(true)
+        end
+        _ct_reorder_children if _ct.order_is_numeric? && had_children
       end
     end
 
@@ -157,7 +162,7 @@ module ClosureTree
       def rebuild!
         _ct.with_advisory_lock do
           cleanup!
-          roots.find_each { |n| n.send(:rebuild!) } # roots just uses the parent_id column, so this is safe.
+          roots.reorder(nil).find_each(&:rebuild!)
         end
         nil
       end
