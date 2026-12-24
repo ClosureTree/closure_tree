@@ -6,7 +6,14 @@ gemspec
 
 gem 'dotenv'
 
-gem 'railties', '~> 8.1.0'
+if ENV['RAILS_VERSION'] == 'edge'
+  github 'rails/rails', branch: 'main' do
+    gem 'activerecord'
+    gem 'railties'
+  end
+else
+  gem 'railties', '~> 8.1.0'
+end
 
 platforms :mri, :truffleruby do
   # Database adapters

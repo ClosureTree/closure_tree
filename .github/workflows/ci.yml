@@ -11,7 +11,12 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        rails: ['8.1', 'edge']
     env:
+      RAILS_VERSION: ${{ matrix.rails }}
       RAILS_ENV: test
       DATABASE_URL_PG: postgres://postgres:postgres@127.0.0.1:5432/closure_tree_test
       DATABASE_URL_MYSQL: mysql2://root:root@127.0.0.1:3306/closure_tree_test
