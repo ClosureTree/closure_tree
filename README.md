@@ -565,6 +565,11 @@ erroneously reports deadlocks where there are none. To work around this, and hav
 for both MySQL and PostgreSQL, [with_advisory_lock](https://github.com/ClosureTree/with_advisory_lock)
 is used automatically to ensure correctness.
 
+On PostgreSQL, a transaction waiting indefinitely for the tree lock waits inside
+the database so PostgreSQL can detect deadlocks involving row locks. If a deadlock
+occurs, retry the **entire transaction** outside the transaction block, whether
+the error is `ActiveRecord::Deadlocked` or `WithAdvisoryLock::FailedToAcquireLock`.
+
 If you are already managing concurrency elsewhere in your application, and want to disable the use
 of with_advisory_lock, pass ```with_advisory_lock: false``` in the options hash:
 
