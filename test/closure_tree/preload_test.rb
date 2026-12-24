@@ -25,6 +25,25 @@ class PreloadTest < ActiveSupport::TestCase
     end
   end
 
+  [Tag, UuidTag, SecondaryTag, MemoryTag].each do |klass|
+    %i[preload includes].each do |loader|
+      test "#{klass} can #{loader} descendants by generation then sibling order for overlapping trees" do
+        root, mid, leaf = build_chain(klass)
+        sibling = klass.new(name: 'alpha')
+        klass._ct.order_is_numeric? ? root.prepend_child(sibling) : sibling.update!(parent: root)
+
+        assert_equal [root, sibling, mid, leaf], root.reload.self_and_descendants.to_a
+        assert_database_queries_count(3) do
+          records = klass.public_send(loader, :self_and_descendants).where(klass.primary_key => [root.id, mid.id]).index_by(&:id)
+
+          assert records[root.id].association(:self_and_descendants).loaded?
+          assert_equal [root, sibling, mid, leaf], records[root.id].self_and_descendants.to_a
+          assert_equal [mid, leaf], records[mid.id].self_and_descendants.to_a
+        end
+      end
+    end
+  end
+
   [AdoptableTag, SecondaryAdoptableTag, MemoryAdoptableTag].each do |klass|
     %i[preload includes].each do |loader|
       test "#{klass} can #{loader} self_and_descendants, ordered by generations" do
