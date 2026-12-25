@@ -106,10 +106,9 @@ module ClosureTree
         scope = if ancestor_ids.blank?
                   all
                 else
-                  joins(:ancestor_hierarchies)
-                    .where("#{_ct.hierarchy_table_name}.ancestor_id" => ancestor_ids)
-                    .where("#{_ct.hierarchy_table_name}.generations > 0")
-                    .readonly(false)
+                  where(primary_key => hierarchy_class.where(ancestor_id: ancestor_ids)
+                                                      .where('generations > 0')
+                                                      .select(:descendant_id))
                 end
         _ct.scope_with_order(scope)
       end
@@ -119,10 +118,9 @@ module ClosureTree
         scope = if descendant_ids.blank?
                   all
                 else
-                  joins(:descendant_hierarchies)
-                    .where("#{_ct.hierarchy_table_name}.descendant_id" => descendant_ids)
-                    .where("#{_ct.hierarchy_table_name}.generations > 0")
-                    .readonly(false)
+                  where(primary_key => hierarchy_class.where(descendant_id: descendant_ids)
+                                                      .where('generations > 0')
+                                                      .select(:ancestor_id))
                 end
         _ct.scope_with_order(scope)
       end
