@@ -20,23 +20,31 @@ require 'parallel'
 # Configure parallel tests
 Thread.abort_on_exception = true
 
-class ActiveSupport::TestCase
-  self.use_transactional_tests = false
-
-  def self.startup
-    # Validate environment variables when tests actually start running
-    %w[DATABASE_URL_PG DATABASE_URL_MYSQL].each do |var|
-      warn "Warning: Missing environment variable: #{var}" if ENV[var].nil? || ENV[var].empty?
-    end
-  end
-
-  teardown do
+module DatabaseCleanup
+  def after_teardown
+    super
     # Threaded tests commit outside the test connection's transaction.
     [ApplicationRecord, SecondaryRecord, LiteRecord].each do |record|
       record.with_connection do |connection|
         tables = connection.tables - %w[schema_migrations ar_internal_metadata]
         connection.truncate_tables(*tables) unless tables.empty?
       end
+    end
+  end
+end
+
+# A top-level `describe` is a Minitest::Spec, not an ActiveSupport::TestCase.
+Minitest::Spec.include DatabaseCleanup
+
+class ActiveSupport::TestCase
+  include DatabaseCleanup
+
+  self.use_transactional_tests = false
+
+  def self.startup
+    # Validate environment variables when tests actually start running
+    %w[DATABASE_URL_PG DATABASE_URL_MYSQL].each do |var|
+      warn "Warning: Missing environment variable: #{var}" if ENV[var].nil? || ENV[var].empty?
     end
   end
 
