@@ -487,6 +487,14 @@ module TagExamples
       assert_equal [b, c], @tag_class.with_ancestor(a).to_a
     end
 
+    define_method 'test_with_ancestor finds each child once' do
+      c = @tag_class.find_or_create_by_path %w[A B C]
+      a = c.parent.parent
+      b = c.parent
+      assert_equal [b, c], @tag_class.with_ancestor(a, b).to_a
+      assert_equal 2, @tag_class.with_ancestor(a, b).count
+    end
+
     define_method 'test_with_ancestor limits subsequent where clauses' do
       a1c = @tag_class.find_or_create_by_path %w[A1 B C]
       a2c = @tag_class.find_or_create_by_path %w[A2 B C]
@@ -505,6 +513,14 @@ module TagExamples
       b = c.parent
       _spurious_tags = @tag_class.find_or_create_by_path %w[D E]
       assert_equal [a, b], @tag_class.with_descendant(c).to_a
+    end
+
+    define_method 'test_with_descendant finds each parent once' do
+      c = @tag_class.find_or_create_by_path %w[A B C]
+      a = c.parent.parent
+      b = c.parent
+      assert_equal [a, b], @tag_class.with_descendant(b, c).to_a
+      assert_equal 2, @tag_class.with_descendant(b, c).count
     end
 
     define_method 'test_with_descendant limits subsequent where clauses' do
