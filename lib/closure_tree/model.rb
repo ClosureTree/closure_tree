@@ -30,7 +30,21 @@ module ClosureTree
 
     # Returns the farthest ancestor, or self if +root?+
     def root
-      self_and_ancestors.where(_ct.parent_column_name.to_sym => nil).first
+      return self_and_ancestors.where(_ct.parent_column_name.to_sym => nil).first unless new_record?
+
+      # New records have no closure rows. Walk only the in-memory part of
+      # the path, then use the usual single query for the persisted subtree.
+      seen = Set.new.compare_by_identity
+      node = self
+      while node.new_record?
+        return nil unless seen.add?(node)
+
+        ancestor = node.parent
+        return node unless ancestor
+
+        node = ancestor
+      end
+      node.root
     end
 
     def leaves

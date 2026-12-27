@@ -339,6 +339,59 @@ module TagExamples
       end
     end
 
+    define_method 'test_root follows unsaved parent objects without a database lookup' do
+      root = @tag_class.new(name: 'root')
+      branch = root.children.build(name: 'branch')
+      leaf = @tag_class.new(name: 'leaf', parent: branch)
+      other = @tag_class.new(name: 'other')
+
+      assert_database_queries_count(0) do
+        assert_same root, root.root
+        assert_same root, leaf.root
+        assert root.root_of?(leaf)
+        assert leaf.family_of?(branch)
+        refute leaf.family_of?(other)
+
+        branch.parent = other
+        assert_same other, leaf.root
+        leaf.parent = nil
+        assert_same leaf, leaf.root
+      end
+    end
+
+    define_method 'test_root uses the stored hierarchy above a chain of new records' do
+      parent = @tag_class.find_or_create_by_path(%w[root one two])
+      root = @tag_class.find_by!(name: 'root')
+      child = @tag_class.new(name: 'child', parent: parent)
+      grandchild = @tag_class.new(name: 'grandchild', parent: child)
+
+      assert_database_queries_count(1) { assert_equal root, grandchild.root }
+      assert_predicate child, :new_record?
+      assert_predicate grandchild, :new_record?
+      child.save!
+      assert_equal root, grandchild.root
+      grandchild.save!
+      assert_equal root, grandchild.reload.root
+    end
+
+    define_method 'test_root uses the configured foreign key when only a parent id is assigned' do
+      parent = @tag_class.find_or_create_by_path(%w[root parent])
+      child = @tag_class.new(@tag_class._ct.parent_column_name => parent.id)
+      assert_equal parent.root, child.root
+    end
+
+    define_method 'test_root returns nil for a cycle of new records' do
+      first = @tag_class.new(name: 'first')
+      second = @tag_class.new(name: 'second', parent: first)
+      first.parent = second
+
+      assert_database_queries_count(0) do
+        assert_nil first.root
+        first.parent = nil
+        assert_same first, second.root
+      end
+    end
+
     define_method 'test_assembles global leaves' do
       @tag_class.find_or_create_by_path %w[a1 b1 c1a]
       @tag_class.find_or_create_by_path %w[a1 b1 c1b]
