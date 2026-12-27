@@ -9,7 +9,14 @@ module ClosureTree
     included do
       validate :_ct_validate
       before_save :_ct_before_save
+      # The model's own after_create and after_update callbacks may save or reload
+      # the record, which replaces saved_changes. after_create and after_update
+      # would prepend and run in definition order, so append to run before them.
+      set_callback :create, :after, :_ct_remember_saved_changes
+      set_callback :update, :after, :_ct_remember_saved_changes
       after_save :_ct_after_save
+      # Prepended after the line above, so that it also wraps _ct_after_save.
+      around_save :_ct_around_save, prepend: true
       before_destroy :_ct_before_destroy
     end
 
@@ -54,34 +61,61 @@ module ClosureTree
       false
     end
 
+    # Forgets what an earlier save left behind when it failed before _ct_after_save.
+    def _ct_around_save
+      # A save from within the callbacks of another one. A dup made there has its own id.
+      return yield if @_ct_saving == object_id
+
+      begin
+        @_ct_saving = object_id
+        @was_new_record = @_ct_saved_changes = nil
+        yield
+      ensure
+        @_ct_saving = nil
+      end
+    end
+
     def _ct_before_save
-      @was_new_record = new_record?
+      # Still set if this is a save from within the callbacks of the first one.
+      @was_new_record ||= new_record?
       true # don't cancel the save
+    end
+
+    def _ct_remember_saved_changes
+      @_ct_saved_changes = (@_ct_saved_changes || {}).merge(saved_changes) do |_, (was, _), (_, now)|
+        [was, now]
+      end
+    end
+
+    # Changes the hierarchy doesn't reflect yet, including those of an outer save.
+    def _ct_saved_changes
+      @_ct_saved_changes || {}
     end
 
     def _ct_after_save
       return true if @_ct_detaching
 
-      if saved_changes[_ct.parent_column_name] || @was_new_record
+      if _ct_saved_changes[_ct.parent_column_name.to_s] || @was_new_record
         rebuild!
       elsif _ct.order_is_numeric?
         if _ct.scope_changed?(self)
           # Scope changed without parent change - reorder old scope's siblings
           _ct_reorder_prior_siblings_if_parent_changed
           _ct_reorder_siblings
-        elsif (positions = saved_changes[_ct.order_column_sym])
+        elsif (positions = _ct_saved_changes[_ct.order_column_sym.to_s])
           # A partial reorder (position >= min) would exclude a NULL position.
           min = positions.min unless positions.include?(nil)
           _ct_reorder_siblings(min&.negative? ? nil : min)
         end
       end
-      if saved_changes[_ct.parent_column_name] && !@was_new_record
+      if _ct_saved_changes[_ct.parent_column_name.to_s] && !@was_new_record
         # Resetting the ancestral collections addresses
         # https://github.com/mceachen/closure_tree/issues/68
         ancestor_hierarchies.reload
         self_and_ancestors.reload
       end
       @was_new_record = false # we aren't new anymore.
+      @_ct_saved_changes = nil
       true # don't cancel anything.
     end
 
