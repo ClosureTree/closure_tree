@@ -25,7 +25,7 @@ end
 # Testing gems
 group :test do
   gem 'minitest-mock'
-  gem 'padded_cell', '~> 0.5.1', require: false
+  gem 'padded_cell', '~> 0.6.0', require: false
   gem 'positioning', '~> 0.5.1', require: false
 end
 

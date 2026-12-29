@@ -14,6 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        ruby: ['4.0', '4.1']
         rails: ['8.1', 'edge']
     env:
       RAILS_VERSION: ${{ matrix.rails }}
@@ -58,7 +59,7 @@ jobs:
       - name: Setup Ruby
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: '4.0'
+          ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
           rubygems: latest
 
