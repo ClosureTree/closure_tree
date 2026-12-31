@@ -341,7 +341,9 @@ When you include ```has_closure_tree``` in your model, you can provide a hash to
 * ```Tag.lowest_common_ancestor(descendants)``` finds the lowest common ancestor of the descendants.
 ### Instance methods
 
-* ```tag.root``` returns the root for this node
+* ```tag.root``` returns the root for this node. For new records it follows assigned
+  parents without saving them, returning the topmost new record if the entire
+  path is unsaved. A cycle of new records has no root and returns `nil`.
 * ```tag.root?``` returns true if this is a root node
 * ```tag.root_of?(node)``` returns true if current node is root of another one
 * ```tag.child?``` returns true if this is a child node. It has a parent.
