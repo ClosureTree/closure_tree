@@ -1,5 +1,26 @@
 # Changelog
 
+## [10.1.0](https://github.com/ClosureTree/closure_tree/compare/closure_tree/v10.0.0...closure_tree/v10.1.0) (2026-12-31)
+
+
+### Upgrade Notes
+
+* `with_ancestor` and `with_descendant` no longer join the hierarchy table. Chained conditions or ordering on its columns now raise an SQL error; join the table yourself if you need them.
+* `root` on an unsaved node without a parent returns the node itself instead of `nil`. Use `new_record?` to check whether a node is saved.
+* If a callback saved or reloaded a record while it was being created or moved, its hierarchy may already be wrong. Upgrading doesn't repair it: run `YourModel.rebuild!` once.
+
+
+### Bug Fixes
+
+* find the root of a new node through its assigned parents ([#513](https://github.com/ClosureTree/closure_tree/issues/513)) ([ff34270](https://github.com/ClosureTree/closure_tree/commit/ff342706306c3d9eee9922ee5683187696b206ff))
+* keep the hierarchy right when a callback saves the record again ([#514](https://github.com/ClosureTree/closure_tree/issues/514)) ([53812dc](https://github.com/ClosureTree/closure_tree/commit/53812dc099367d6cec50366a02f3d1fd8c6d49c0))
+* return each record once from with_ancestor and with_descendant ([#510](https://github.com/ClosureTree/closure_tree/issues/510)) ([e8e2c9b](https://github.com/ClosureTree/closure_tree/commit/e8e2c9b1df174dda6cfa47f94dec43f30a521b18))
+
+
+### Miscellaneous Chores
+
+* release 10.1.0 ([9cdd257](https://github.com/ClosureTree/closure_tree/commit/9cdd25711fd24bb561f98cb816541e64191bc93e))
+
 ## [10.0.0](https://github.com/ClosureTree/closure_tree/compare/closure_tree/v9.8.0...closure_tree/v10.0.0) (2026-12-24)
 
 
