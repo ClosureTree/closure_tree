@@ -275,12 +275,12 @@ module ClosureTree
 
       case scope_option
       when Symbol
-        value = instance.attribute_before_last_save(scope_option)
+        value = previous_value(instance, scope_option)
         scope_hash[scope_option] = value
       when Array
         scope_option.each do |item|
           if item.is_a?(Symbol)
-            value = instance.attribute_before_last_save(item)
+            value = previous_value(instance, item)
             scope_hash[item] = value
           end
         end
@@ -296,10 +296,10 @@ module ClosureTree
 
       case scope_option
       when Symbol
-        instance.saved_change_to_attribute?(scope_option)
+        instance._ct_saved_changes.key?(scope_option.to_s)
       when Array
         scope_option.any? do |item|
-          item.is_a?(Symbol) && instance.saved_change_to_attribute?(item)
+          item.is_a?(Symbol) && instance._ct_saved_changes.key?(item.to_s)
         end
       else
         false
@@ -311,6 +311,11 @@ module ClosureTree
 
       scope_values = scope_values_from_instance(instance)
       scope_values.any? ? scope.where(scope_values) : scope
+    end
+
+    private def previous_value(instance, column)
+      change = instance._ct_saved_changes[column.to_s]
+      change ? change.first : instance.read_attribute(column)
     end
   end
 end
