@@ -331,4 +331,16 @@ class ScopeTest < ActiveSupport::TestCase
     assert_equal 0, item1.order_value
     assert_equal 1, item3.order_value
   end
+
+  def test_children_of_a_destroyed_node_are_numbered_within_their_scope
+    other_user = ScopedItem.create!(name: 'other_user', user_id: 2)
+    root = ScopedItem.create!(name: 'root', user_id: 1)
+    middle = root.children.create!(name: 'middle', user_id: 1)
+    child = middle.children.create!(name: 'child', user_id: 1)
+
+    middle.destroy!
+
+    assert_equal [0, 1], [root, child].map { |item| item.reload.order_value }.sort
+    assert_equal 0, other_user.reload.order_value
+  end
 end
