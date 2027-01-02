@@ -1042,6 +1042,19 @@ module TagExamples
       assert_equal(graph, dot)
     end
 
+    define_method 'test_DOT rendering escapes quotes and a trailing backslash in labels' do
+      tag = @tag_class.create!(name: '24" screen\\')
+
+      assert_includes tag.to_dot_digraph, '[label="24\" screen\\\\"]'
+    end
+
+    define_method 'test_DOT rendering keeps the escapes of a custom label' do
+      tag = @tag_class.create!(name: 'a')
+      tag.define_singleton_method(:to_digraph_label) { 'a\n\"b\" \\\\' }
+
+      assert_includes @tag_class.to_dot_digraph([tag]), '[label="a\n\"b\" \\\\"]'
+    end
+
     define_method 'test_depth returns 0 for root' do
       d1 = @tag_class.find_or_create_by_path %w[a b c1 d1]
       c1 = d1.parent
