@@ -23,7 +23,9 @@ module ClosureTree
         output << "digraph G {\n"
         tree_scope.each do |ea|
           output << "  \"#{ea._ct_parent_id}\" -> \"#{ea._ct_id}\"\n" if id_to_instance.key? ea._ct_parent_id
-          output << "  \"#{ea._ct_id}\" [label=\"#{ea.to_digraph_label}\"]\n"
+          # Escape what would break the quoted label, and keep the DOT escapes that are already in it, like \n.
+          label = ea.to_digraph_label.to_s.gsub(/\\.|["\\]/m) { |s| s.size == 1 ? "\\#{s}" : s }
+          output << "  \"#{ea._ct_id}\" [label=\"#{label}\"]\n"
         end
         output << "}\n"
         output.string
