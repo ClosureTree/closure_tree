@@ -1,5 +1,12 @@
 # Changelog
 
+## [10.1.1](https://github.com/ClosureTree/closure_tree/compare/closure_tree/v10.1.0...closure_tree/v10.1.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* number the children of a destroyed node among the roots ([#516](https://github.com/ClosureTree/closure_tree/issues/516)) ([47c2a60](https://github.com/ClosureTree/closure_tree/commit/47c2a6046c6fdf13a0a99666b01e1b28414f4479))
+
 ## [10.1.0](https://github.com/ClosureTree/closure_tree/compare/closure_tree/v10.0.0...closure_tree/v10.1.0) (2026-12-31)
 
 
