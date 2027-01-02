@@ -134,6 +134,10 @@ module ClosureTree
         if dependent == :nullify && _ct.positioned_by_parent?
           # Rails' bulk nullification skips the callbacks that assign root positions.
           children.scope.each { |child| child._ct_detach_for_destroy! }
+        elsif dependent == :nullify && _ct.order_is_numeric?
+          # The children become roots with the positions they had below this node.
+          detached = children.update_all(_ct.parent_column_name => nil)
+          _ct.reorder_with_parent_id(nil, nil, _ct.scope_values_from_instance(self)) if detached.positive?
         end
       end
       true # don't prevent destruction
